@@ -26,14 +26,14 @@
             SelectionUnit="FullRow"
             SelectionMode="Extended">
             <telerik:RadGridView.Columns>
-                <telerik:GridViewDataColumn Header="shopping" DataMemberBinding="{Binding shopping}"/>
-                <telerik:GridViewDataColumn Header="planilha" DataMemberBinding="{Binding planilha}"/>
-                <telerik:GridViewDataColumn Header="descricao_completa" DataMemberBinding="{Binding descricao_completa}"/>
-                <telerik:GridViewDataColumn Header="unidade" DataMemberBinding="{Binding unidade}"/>
-                <telerik:GridViewDataColumn Header="qtd" DataMemberBinding="{Binding qtd, Converter={StaticResource ConverterNumber}}"/>
-                <telerik:GridViewDataColumn Header="obs" DataMemberBinding="{Binding obs}"/>
-                <telerik:GridViewDataColumn Header="controle" DataMemberBinding="{Binding kp, Converter={StaticResource ConverterNumber}}"/>
-                <telerik:GridViewDataColumn Header="data_solicitacao" DataMemberBinding="{Binding data_solicitacao}" DataFormatString="{}{0:dd/MM/yyyy}"/>
+                <telerik:GridViewDataColumn Header="shopping" DataMemberBinding="{Binding shopping}" IsReadOnly="True"/>
+                <telerik:GridViewDataColumn Header="planilha" DataMemberBinding="{Binding planilha}" IsReadOnly="True"/>
+                <telerik:GridViewDataColumn Header="descricao_completa" DataMemberBinding="{Binding descricao_completa}" IsReadOnly="True"/>
+                <telerik:GridViewDataColumn Header="unidade" DataMemberBinding="{Binding unidade}" IsReadOnly="True"/>
+                <telerik:GridViewDataColumn Header="qtd" DataMemberBinding="{Binding qtd, Converter={StaticResource ConverterNumber}}" IsReadOnly="True"/>
+                <telerik:GridViewDataColumn Header="obs" DataMemberBinding="{Binding obs}" IsReadOnly="True"/>
+                <telerik:GridViewDataColumn Header="controle" DataMemberBinding="{Binding kp, Converter={StaticResource ConverterNumber}}" IsReadOnly="True"/>
+                <telerik:GridViewDataColumn Header="data_solicitacao" DataMemberBinding="{Binding data_solicitacao}" DataFormatString="{}{0:dd/MM/yyyy}" IsReadOnly="True"/>
                 <telerik:GridViewDataColumn Header="data_envio" DataMemberBinding="{Binding data_envio}" DataFormatString="{}{0:dd/MM/yyyy}"/>
                 <telerik:GridViewDataColumn Header="status" DataMemberBinding="{Binding status}"/>
                 <telerik:GridViewDataColumn Header="noite_montagem" DataMemberBinding="{Binding noite_montagem}"/>
