@@ -1539,20 +1539,25 @@ namespace Producao
         }
 
         public async Task DeleteCheckListAsync(long codcompl)
+            => await DeleteCheckListsAsync(new[] { codcompl });
+
+        public async Task DeleteCheckListsAsync(IEnumerable<long> codigos)
         {
+            var ids = codigos.Distinct().ToArray();
+            if (ids.Length == 0) return;
             await using var conn = CreateConnection();
             await conn.OpenAsync();
             await using var transaction = await conn.BeginTransactionAsync();
             try
             {
                 await conn.ExecuteAsync(
-                    "DELETE FROM producao.tbldetalhescomplemento WHERE codcompl = @codcompl;",
-                    new { codcompl },
+                    "DELETE FROM producao.tbldetalhescomplemento WHERE codcompl = ANY(@ids);",
+                    new { ids },
                     transaction);
 
                 await conn.ExecuteAsync(
-                    "DELETE FROM producao.t_complemento_chk WHERE codcompl = @codcompl;",
-                    new { codcompl },
+                    "DELETE FROM producao.t_complemento_chk WHERE codcompl = ANY(@ids);",
+                    new { ids },
                     transaction);
 
                 await transaction.CommitAsync();

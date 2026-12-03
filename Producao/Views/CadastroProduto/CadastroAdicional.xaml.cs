@@ -19,6 +19,19 @@ namespace Producao.Views.CadastroProduto
     {
         private readonly ProdutoModel produto;
 
+        private bool _gravando;
+
+        protected override void OnClosing(CancelEventArgs e)
+        {
+            if (_gravando) e.Cancel = true;
+            base.OnClosing(e);
+        }
+
+        private void OnBeginningEdit(object sender, GridViewBeginningEditRoutedEventArgs e)
+        {
+            if (_gravando) e.Cancel = true;
+        }
+
         public CadastroAdicional(ProdutoModel produto)
         {
             InitializeComponent();
@@ -49,6 +62,11 @@ namespace Producao.Views.CadastroProduto
 
         private void OnAddingNewDataItem(object sender, GridViewAddingNewEventArgs e)
         {
+            if (_gravando || produto.codigo is null or 0)
+            {
+                e.Cancel = true;
+                return;
+            }
             e.NewObject = new TabelaDescAdicionalModel
             {
                 codigoproduto = produto.codigo,
@@ -64,31 +82,54 @@ namespace Producao.Views.CadastroProduto
                 return;
             }
 
+            var checkbox = (System.Windows.Controls.CheckBox)sender;
+            var anterior = checkbox.IsChecked == true ? "0" : "-1";
+            if (_gravando)
+            {
+                adicional.inativo = anterior;
+                checkbox.IsChecked = anterior == "-1";
+                return;
+            }
+            var auditoria = (adicional.alteradopor, adicional.alteradoem);
             var vm = (CadastroAdicionalViewModel)DataContext;
+            _gravando = true;
+            adicionais.IsHitTestVisible = false;
             try
             {
                 adicional.inativo = NormalizarInativo(adicional.inativo);
-                adicional.alteradopor = global::Producao.DataBaseSettings.Instance.Username;
+                adicional.alteradopor = DataBaseSettings.Instance.Username;
                 adicional.alteradoem = DateTime.Now;
                 await vm.UpdateInativoAsync(adicional);
             }
             catch (Exception ex)
             {
+                adicional.inativo = anterior;
+                (adicional.alteradopor, adicional.alteradoem) = auditoria;
+                checkbox.IsChecked = anterior == "-1";
                 Producao.ErrorDialog.Show(ex, "Erro ao alterar INATIVO");
+            }
+            finally
+            {
+                adicionais.IsHitTestVisible = true;
+                _gravando = false;
             }
         }
 
-        private async void OnRowValidated(object sender, GridViewRowValidatedEventArgs e)
+        private async void OnRowEditEnded(object sender, GridViewRowEditEndedEventArgs e)
         {
-            if (e.Row?.Item is not TabelaDescAdicionalModel data)
+            if (_gravando || e.EditAction == GridViewEditAction.Cancel || e.Row?.Item is not TabelaDescAdicionalModel data)
                 return;
 
             var vm = (CadastroAdicionalViewModel)DataContext;
             var isInsert = data.coduniadicional is null or 0;
+            var auditoria = (data.cadastradopor, data.cadastradoem, data.alteradopor, data.alteradoem);
+            _gravando = true;
+            adicionais.IsHitTestVisible = false;
 
             try
             {
-                Application.Current.Dispatcher.Invoke(() => { Mouse.OverrideCursor = Cursors.Wait; });
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+                Mouse.OverrideCursor = Cursors.Wait;
 
                 data.codigoproduto = produto.codigo;
                 data.cadastradopor = isInsert ? global::Producao.DataBaseSettings.Instance.Username : data.cadastradopor;
@@ -103,14 +144,14 @@ namespace Producao.Views.CadastroProduto
             }
             catch (Exception ex)
             {
-                Producao.ErrorDialog.Show(ex, "Erro");
-                var toRemove = vm.ProdutosAdicionais.Where(x => x.coduniadicional is null or 0).ToList();
-                foreach (var item in toRemove)
-                    vm.ProdutosAdicionais.Remove(item);
+                (data.cadastradopor, data.cadastradoem, data.alteradopor, data.alteradoem) = auditoria;
+                Producao.ErrorDialog.Show(ex, "Nao gravado. Dados mantidos; edite a linha para tentar novamente.");
             }
             finally
             {
-                Application.Current.Dispatcher.Invoke(() => { Mouse.OverrideCursor = null; });
+                Mouse.OverrideCursor = null;
+                adicionais.IsHitTestVisible = true;
+                _gravando = false;
             }
         }
 
@@ -251,6 +292,8 @@ namespace Producao.Views.CadastroProduto
 
         public async Task<TabelaDescAdicionalModel> SaveAsync(TabelaDescAdicionalModel adicional)
         {
+            if (adicional.codigoproduto is null or 0 || string.IsNullOrWhiteSpace(adicional.descricao_adicional))
+                throw new InvalidOperationException("Preencha os campos obrigatorios e selecione o cadastro de origem.");
             using var conn = CreateConnection();
 
             if (adicional.coduniadicional is null or 0)
@@ -269,7 +312,7 @@ namespace Producao.Views.CadastroProduto
             }
             else
             {
-                await conn.ExecuteAsync(
+                var alterados = await conn.ExecuteAsync(
                     """
                     UPDATE producao.tabela_desc_adicional
                     SET descricao_adicional = @descricao_adicional,
@@ -283,6 +326,7 @@ namespace Producao.Views.CadastroProduto
                     WHERE coduniadicional = @coduniadicional;
                     """,
                     adicional);
+                if (alterados != 1) throw new InvalidOperationException("Registro nao encontrado para atualizar.");
             }
 
             return adicional;
@@ -291,7 +335,7 @@ namespace Producao.Views.CadastroProduto
         public async Task UpdateInativoAsync(TabelaDescAdicionalModel adicional)
         {
             using var conn = CreateConnection();
-            await conn.ExecuteAsync(
+            var alterados = await conn.ExecuteAsync(
                 """
                 UPDATE producao.tabela_desc_adicional
                 SET inativo = @inativo,
@@ -300,6 +344,7 @@ namespace Producao.Views.CadastroProduto
                 WHERE coduniadicional = @coduniadicional;
                 """,
                 adicional);
+            if (alterados != 1) throw new InvalidOperationException("Registro nao encontrado para alterar INATIVO.");
         }
     }
 }

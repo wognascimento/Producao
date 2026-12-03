@@ -50,7 +50,8 @@
             ItemsSource="{Binding Produtos}"
             SelectedItem="{Binding Produto, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
             FontSize="10" 
-            RowValidated="OnRowValidated" 
+            RowEditEnded="OnRowEditEnded"
+            BeginningEdit="OnBeginningEdit"
             RowValidating="OnRowValidating" 
             AddingNewDataItem="OnAddingNewDataItem"
             IsFilteringAllowed="True">

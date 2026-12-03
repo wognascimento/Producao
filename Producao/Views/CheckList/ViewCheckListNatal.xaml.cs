@@ -25,6 +25,15 @@ namespace Producao.Views.CheckList
     {
         private bool suppressComboCascade;
         private bool _dadosCarregados;
+        private bool _excluindoChecklist;
+        private int _versaoSelecao;
+        private void AtualizarControlesSelecao()
+        {
+            var habilitado = !_excluindoChecklist && dgCheckListGeral.SelectedItems.Count <= 1;
+            dgComplemento.IsEnabled = habilitado;
+            btnAdicionarChecklist.IsEnabled = habilitado;
+            btnEditarChecklist.IsEnabled = habilitado;
+        }
         private bool _restaurandoCelulaComErro;
         private readonly Dictionary<string, object?> _dgCheckListGeralValoresOriginais = [];
         private readonly HashSet<string> _dgCheckListGeralSalvamentosPendentes = [];
@@ -78,6 +87,16 @@ namespace Producao.Views.CheckList
 
         private async void OnSelectionChanged(object sender, SelectionChangeEventArgs e)
         {
+            var versao = ++_versaoSelecao;
+            AtualizarControlesSelecao();
+            if (_excluindoChecklist || dgCheckListGeral.SelectedItems.Count != 1)
+            {
+                ((CheckListViewModel)DataContext).CheckListGeralComplementos = new ObservableCollection<QryCheckListGeralComplementoModel>();
+                if (Application.Current.MainWindow is MainWindow principal)
+                    principal.PbLoading.Visibility = Visibility.Hidden;
+                Mouse.OverrideCursor = null;
+                return;
+            }
             if (sender is RadGridView grid && DeveRestaurarCelulaComErro(grid))
             {
                 RestaurarEdicaoNaCelula(grid, _dgCheckListGeralItemComErro, _dgCheckListGeralColunaComErro);
@@ -103,7 +122,8 @@ namespace Producao.Views.CheckList
                 var record = ((RecordEntry)recordentry).Data as QryCheckListGeralModel;
                 */
                 CheckListViewModel vm = (CheckListViewModel)DataContext;
-                var record = vm.CheckListGeral;
+                var record = dgCheckListGeral.SelectedItems[0] as QryCheckListGeralModel;
+                vm.CheckListGeral = record;
 
                 if (record == null)
                 {
@@ -144,9 +164,13 @@ namespace Producao.Views.CheckList
                 try
                 {
                     vm.Planilha = (from p in vm.Planilhas where p.planilha == record?.planilha select p).FirstOrDefault();
-                    vm.Produtos = await vm.GetProdutosAsync(vm?.Planilha?.planilha);
+                    var produtos = await vm.GetProdutosAsync(vm?.Planilha?.planilha);
+                    if (versao != _versaoSelecao) return;
+                    vm.Produtos = produtos;
                     vm.Produto = (from p in vm.Produtos where p.codigo == record?.codigo select p).FirstOrDefault();
-                    vm.DescAdicionais = await vm.GetDescAdicionaisAsync(vm?.Produto?.codigo);
+                    var descricoes = await vm.GetDescAdicionaisAsync(vm?.Produto?.codigo);
+                    if (versao != _versaoSelecao) return;
+                    vm.DescAdicionais = descricoes;
                     vm.DescAdicional = (from d in vm.DescAdicionais where d.coduniadicional == record?.coduniadicional select d).FirstOrDefault();
                 }
                 finally
@@ -154,8 +178,12 @@ namespace Producao.Views.CheckList
                     suppressComboCascade = false;
                 }
 
-                vm.CompleAdicionais = await vm.GetCompleAdicionaisAsync(vm?.CheckListGeral?.coduniadicional);
-                vm.CheckListGeralComplementos = await vm.GetCheckListGeralComplementoAsync(vm?.CheckListGeral?.codcompl);
+                var adicionais = await vm.GetCompleAdicionaisAsync(record.coduniadicional);
+                if (versao != _versaoSelecao) return;
+                vm.CompleAdicionais = adicionais;
+                var complementos = await vm.GetCheckListGeralComplementoAsync(record.codcompl);
+                if (versao != _versaoSelecao) return;
+                vm.CheckListGeralComplementos = complementos;
 
                 ((MainWindow)Application.Current.MainWindow).PbLoading.Visibility = Visibility.Hidden;
                 Application.Current.Dispatcher.Invoke(() => { Mouse.OverrideCursor = null; });
@@ -452,6 +480,7 @@ namespace Producao.Views.CheckList
 
         private async void OnAdicionar_Click(object sender, RoutedEventArgs e)
         {
+            if (_excluindoChecklist || dgCheckListGeral.SelectedItems.Count > 1) return;
             try
             {
                 CheckListViewModel vm = (CheckListViewModel)DataContext;
@@ -482,6 +511,7 @@ namespace Producao.Views.CheckList
 
         private async void OnEditClick(object sender, RoutedEventArgs e)
         {
+            if (_excluindoChecklist || dgCheckListGeral.SelectedItems.Count > 1) return;
             try
             {
                 CheckListViewModel vm = (CheckListViewModel)DataContext;
@@ -1373,27 +1403,33 @@ namespace Producao.Views.CheckList
 
         private async void dgCheckListGeral_Deleting(object sender, GridViewDeletingEventArgs e)
         {
-            var mensagen = MessageBox.Show("Deseja deletar a linha e seu(s) complemento(s)?","Deletar Check-List",MessageBoxButton.YesNo,MessageBoxImage.Question);
-            if (mensagen == MessageBoxResult.Yes)
+            e.Cancel = true;
+            if (_excluindoChecklist || _dgCheckListGeralSalvamentosPendentes.Count > 0) return;
+            var itens = e.Items.OfType<QryCheckListGeralModel>().ToArray();
+            if (itens.Length == 0 || itens.Any(i => i.codcompl == null)) return;
+            var ids = itens.Select(i => (long)i.codcompl!).Distinct().ToArray();
+            if (MessageBox.Show($"Deseja deletar {ids.Length} linha(s) e seus complementos?",
+                "Deletar Check-List", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            _excluindoChecklist = true;
+            ++_versaoSelecao;
+            AtualizarControlesSelecao();
+            IsEnabled = false;
+            var vm = (CheckListViewModel)DataContext;
+            try
             {
-                var item = e.Items.FirstOrDefault() as QryCheckListGeralModel;
-                CheckListViewModel vm = (CheckListViewModel)DataContext;
-                try
-                {
-                    if (item?.codcompl is not null)
-                    {
-                        await vm.DeleteCheckListAsync((long)item.codcompl);
-                    }
-                }
-                catch(Exception ex)
-                {
-                    Producao.ErrorDialog.Show(ex, "Erro ao deletar checklist");
-                    e.Cancel = true;
-                }
+                await vm.DeleteCheckListsAsync(ids);
+                foreach (var item in vm.CheckListGerais.Where(i => i.codcompl.HasValue && ids.Contains((long)i.codcompl.Value)).ToArray())
+                    vm.CheckListGerais.Remove(item);
+                dgCheckListGeral.SelectedItems.Clear();
+                vm.CheckListGeral = null;
+                vm.CheckListGeralComplementos = new ObservableCollection<QryCheckListGeralComplementoModel>();
             }
-            else 
-            { 
-                e.Cancel = true;
+            catch (Exception ex) { Producao.ErrorDialog.Show(ex, "Erro ao deletar checklist"); }
+            finally
+            {
+                _excluindoChecklist = false;
+                IsEnabled = true;
+                AtualizarControlesSelecao();
             }
         }
 

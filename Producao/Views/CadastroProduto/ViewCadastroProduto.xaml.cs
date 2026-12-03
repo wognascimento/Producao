@@ -20,6 +20,7 @@ namespace Producao.Views.CadastroProduto
     public partial class ViewCadastroProduto : UserControl
     {
         private int _consultaPlanilha;
+        private bool _gravandoProduto;
         private readonly System.Collections.Generic.HashSet<ProdutoModel> _inativosEmGravacao = new();
 
         public ViewCadastroProduto()
@@ -76,6 +77,13 @@ namespace Producao.Views.CadastroProduto
         private void OnAddingNewDataItem(object sender, GridViewAddingNewEventArgs e)
         {
             CadastroProdutoViewModel vm = (CadastroProdutoViewModel)DataContext;
+            if (_gravandoProduto || string.IsNullOrWhiteSpace(vm.Planilha?.planilha))
+            {
+                e.Cancel = true;
+                RadWindow.Alert("Selecione uma PLANILHA antes de incluir produtos.");
+                return;
+            }
+            e.NewObject = new ProdutoModel();
             if (e.NewObject is ProdutoModel produto)
             {
                 produto.planilha = vm.Planilha?.planilha;
@@ -121,65 +129,54 @@ namespace Producao.Views.CadastroProduto
             }
         }
 
-        private async void OnRowValidated(object sender, GridViewRowValidatedEventArgs e)
+        private void OnBeginningEdit(object sender, GridViewBeginningEditRoutedEventArgs e)
         {
-            var grid = sender as RadGridView;
-            CadastroProdutoViewModel vm = (CadastroProdutoViewModel)DataContext;
+            if (_gravandoProduto || _inativosEmGravacao.Count > 0) e.Cancel = true;
+        }
+
+        private async void OnRowEditEnded(object sender, GridViewRowEditEndedEventArgs e)
+        {
+            if (e.EditAction == GridViewEditAction.Cancel ||
+                _gravandoProduto || e.Row?.Item is not ProdutoModel data) return;
+
+            var vm = (CadastroProdutoViewModel)DataContext;
+            var auditoria = (data.cadastrado_por, data.datacadastro, data.alterado_por, data.data_altera);
+            _gravandoProduto = true;
+            cbPlanilha.IsEnabled = false;
+            produtos.IsHitTestVisible = false;
             try
             {
-                Application.Current.Dispatcher.Invoke(() => { Mouse.OverrideCursor = Cursors.Wait; });
-                if (e.Row?.Item is not ProdutoModel data)
-                {
-                    Application.Current.Dispatcher.Invoke(() => { Mouse.OverrideCursor = null; });
-                    return;
-                }
-
+                // Aguarda o grid concluir a edicao antes de atualizar sua visualizacao.
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+                Mouse.OverrideCursor = Cursors.Wait;
                 data.inativo = NormalizarInativo(data.inativo);
-                data.cadastrado_por = data.codigo == null ? global::Producao.DataBaseSettings.Instance.Username : data.cadastrado_por;
-                data.datacadastro = data.codigo == null ? DateTime.Now : data.datacadastro;
-                data.alterado_por = data.codigo == null ? null : global::Producao.DataBaseSettings.Instance.Username;
-                data.data_altera = data.codigo == null ? null : DateTime.Now;
-                data = await vm.SaveAsync(data);
-                grid?.Items.Refresh();
-
-                Application.Current.Dispatcher.Invoke(() => { Mouse.OverrideCursor = null; });
+                var novo = data.codigo is null or 0;
+                data.cadastrado_por = novo ? DataBaseSettings.Instance.Username : data.cadastrado_por;
+                data.datacadastro = novo ? DateTime.Now : data.datacadastro;
+                data.alterado_por = novo ? null : DataBaseSettings.Instance.Username;
+                data.data_altera = novo ? null : DateTime.Now;
+                await vm.SaveAsync(data);
+                produtos.Items.Refresh();
             }
             catch (Exception ex)
             {
-                Producao.ErrorDialog.Show(ex, "Erro");
-                var toRemove = vm.Produtos.Where(x => x.codigo == null).ToList();
-                foreach (var item in toRemove)
-                    vm.Produtos.Remove(item);
-                Application.Current.Dispatcher.Invoke(() => { Mouse.OverrideCursor = null; });
+                (data.cadastrado_por, data.datacadastro, data.alterado_por, data.data_altera) = auditoria;
+                Producao.ErrorDialog.Show(ex, "Produto nao gravado. Dados mantidos para correcao; edite a linha para tentar novamente.");
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+                produtos.IsHitTestVisible = true;
+                cbPlanilha.IsEnabled = true;
+                _gravandoProduto = false;
             }
         }
 
         private void OnRowValidating(object sender, GridViewRowValidatingEventArgs e)
         {
-            if (e.Row?.Item is not ProdutoModel rowData)
-            {
-                return;
-            }
-
-            //rowData.planilha == "Null" || rowData.planilha == "DbNull"
-            if (rowData.planilha == null)
-            {
-                AddValidation(e, nameof(ProdutoModel.classe_solict_compra), "Informe a CLASSE COMPRA");
-                AddValidation(e, nameof(ProdutoModel.familia), "Informe a FAMILIA COMPRAS");
-                AddValidation(e, nameof(ProdutoModel.descricao), "Informe a DESCRIÇÃO");
-            }
-            else if (rowData.classe_solict_compra == null)
-            {
-                AddValidation(e, nameof(ProdutoModel.classe_solict_compra), "Informe a CLASSE COMPRA");
-            }
-            else if (rowData.familia == null)
-            {
-                AddValidation(e, nameof(ProdutoModel.familia), "Informe a FAMILIA COMPRAS");
-            }
-            else if (rowData.descricao == null)
-            {
-                AddValidation(e, nameof(ProdutoModel.descricao), "Informe a DESCRIÇÃO");
-            }
+            if (e.Row?.Item is not ProdutoModel data) return;
+            foreach (var erro in CadastroProdutoViewModel.ValidarProduto(data))
+                AddValidation(e, erro.Campo, erro.Mensagem);
         }
 
         private void UserControl_Unloaded(object sender, RoutedEventArgs e)
@@ -405,14 +402,28 @@ namespace Producao.Views.CadastroProduto
             }
         }
 
+        internal static System.Collections.Generic.IEnumerable<(string Campo, string Mensagem)> ValidarProduto(ProdutoModel produto)
+        {
+            if (string.IsNullOrWhiteSpace(produto.planilha))
+                yield return (nameof(produto.planilha), "Selecione a PLANILHA.");
+            if (string.IsNullOrWhiteSpace(produto.classe_solict_compra))
+                yield return (nameof(produto.classe_solict_compra), "Informe a CLASSE COMPRA.");
+            if (string.IsNullOrWhiteSpace(produto.familia))
+                yield return (nameof(produto.familia), "Informe a FAMILIA COMPRAS.");
+            if (string.IsNullOrWhiteSpace(produto.descricao))
+                yield return (nameof(produto.descricao), "Informe a DESCRICAO.");
+        }
+
         public async Task<ProdutoModel> SaveAsync(ProdutoModel produto)
         {
             try
             {
                 using var conn = CreateConnection();
-                if (produto.codigo.HasValue)
+                var erros = ValidarProduto(produto).Select(e => e.Mensagem).ToArray();
+                if (erros.Length > 0) throw new InvalidOperationException(string.Join("\n", erros));
+                if (produto.codigo is not null and not 0)
                 {
-                    await conn.ExecuteAsync(
+                    var alterados = await conn.ExecuteAsync(
                         @"UPDATE producao.produtos
                           SET descricao = @descricao,
                               planilha = @planilha,
@@ -425,6 +436,8 @@ namespace Producao.Views.CadastroProduto
                               inativo = @inativo
                           WHERE codigo = @codigo;",
                         produto);
+                    if (alterados != 1)
+                        throw new InvalidOperationException("Produto nao encontrado para atualizar. Recarregue o cadastro.");
                 }
                 else
                 {

@@ -29,7 +29,8 @@
             ItemsSource="{Binding ProdutosAdicionais}"
             SelectedItem="{Binding ProdutoAdicional, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
             FontSize="10"
-            RowValidated="OnRowValidated"
+            RowEditEnded="OnRowEditEnded"
+            BeginningEdit="OnBeginningEdit"
             RowValidating="OnRowValidating"
             AddingNewDataItem="OnAddingNewDataItem">
             <telerik:RadGridView.Columns>

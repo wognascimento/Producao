@@ -187,13 +187,13 @@
                         <TextBlock Text="LIMPAR" VerticalAlignment="Center" Margin="0,0,2,2"/>
                     </StackPanel>
                 </telerik:RadButton>
-                <telerik:RadButton Click="OnAdicionar_Click" Margin="0,0,2,2">
+                <telerik:RadButton x:Name="btnAdicionarChecklist" Click="OnAdicionar_Click" Margin="0,0,2,2">
                     <StackPanel Orientation="Horizontal">
                         <Image Source="/icones/icons8-adicionar-propriedade-40.png" Width="20" Height="20" Margin="0,0,5,0"/>
                         <TextBlock Text="ADICIONAR" VerticalAlignment="Center" Margin="0,0,2,2"/>
                     </StackPanel>
                 </telerik:RadButton>
-                <telerik:RadButton Click="OnEditClick" Margin="0,0,2,2">
+                <telerik:RadButton x:Name="btnEditarChecklist" Click="OnEditClick" Margin="0,0,2,2">
                     <StackPanel Orientation="Horizontal">
                         <Image Source="/icones/icons8-editar-propriedade-40.png" Width="20" Height="20" Margin="0,0,5,0"/>
                         <TextBlock Text="EDITAR" VerticalAlignment="Center" Margin="0,0,2,2"/>
@@ -224,7 +224,7 @@
                              IsFilteringAllowed="True"
                              
                              RowIndicatorVisibility="Visible"
-                             SelectionMode="Single"
+                             SelectionMode="Extended"
                              ItemsSource="{Binding CheckListGerais}"
                              SelectedItem="{Binding CheckListGeral, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                              SelectionChanged="OnSelectionChanged"
