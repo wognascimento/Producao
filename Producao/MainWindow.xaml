@@ -18,6 +18,7 @@
         <telerik:RadMenu Grid.Row="0" VerticalAlignment="Center" Language="pt-BR">
             <telerik:RadMenuItem Click="MenuItemAdv_Click" Header="Aprovados"/>
             <telerik:RadMenuItem Header="Controles">
+                <telerik:RadMenuItem Header="Controle de Danos" Click="OnControleDanosClick"/>
                 <telerik:RadMenuItem Header="Plantas" Click="OnOpenControlePlantaClick"/>
                 <telerik:RadMenuItem x:Name="Revisao" Header="Revisão" Click="OnRevisaoChecklistClick"/>
             </telerik:RadMenuItem>

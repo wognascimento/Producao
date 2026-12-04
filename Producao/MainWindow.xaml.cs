@@ -1750,6 +1750,11 @@ namespace Producao
             adicionarFilho(new Planta(), "CONTROLE PLANTAS", "CONTROLE_PLANTA");
         }
 
+        private void OnControleDanosClick(object sender, Telerik.Windows.RadRoutedEventArgs e)
+        {
+            adicionarFilho(new Views.ControleDanos.ControleDanosView(), "CONTROLE DE DANOS", "CONTROLE_DANOS");
+        }
+
         private async void OnAtualizarSistemaClick(object sender, Telerik.Windows.RadRoutedEventArgs e)
         {
             var menuItem = sender as RadMenuItem;

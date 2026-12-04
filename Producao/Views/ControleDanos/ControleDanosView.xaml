@@ -1,0 +1,64 @@
+<UserControl x:Class="Producao.Views.ControleDanos.ControleDanosView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:telerik="http://schemas.telerik.com/2008/xaml/presentation"
+ Loaded="OnLoaded" Language="pt-BR">
+ <Grid Margin="8">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <StackPanel x:Name="formulario">
+   <WrapPanel>
+    <StackPanel Width="140" Margin="0,0,8,8"><TextBlock Text="Data"/><telerik:RadDatePicker x:Name="data"/></StackPanel>
+    <StackPanel Width="200" Margin="0,0,8,8"><TextBlock Text="Sigla"/><telerik:RadComboBox x:Name="sigla" IsEditable="True" IsFilteringEnabled="True"/></StackPanel>
+    <StackPanel Width="140" Margin="0,0,8,8"><TextBlock Text="Quantidade"/><telerik:RadNumericUpDown x:Name="quantidade" Minimum="0" NumberDecimalDigits="3"/></StackPanel>
+    <StackPanel Width="140" Margin="0,0,8,8"><TextBlock Text="Perda (%)"/><telerik:RadNumericUpDown x:Name="perda" Minimum="0" Maximum="100" NumberDecimalDigits="2"/></StackPanel>
+   </WrapPanel>
+   <WrapPanel>
+    <StackPanel Width="220" Margin="0,0,8,8"><TextBlock Text="Planilha"/><telerik:RadComboBox x:Name="planilha" IsEditable="True" IsFilteringEnabled="True" SelectionChanged="OnPlanilha"/></StackPanel>
+    <StackPanel Width="260" Margin="0,0,8,8"><TextBlock Text="Descrição"/><telerik:RadComboBox x:Name="descricao" IsEditable="True" IsFilteringEnabled="True" SelectionChanged="OnDescricao"/></StackPanel>
+    <StackPanel Width="260" Margin="0,0,8,8"><TextBlock Text="Descrição adicional"/><telerik:RadComboBox x:Name="adicional" IsEditable="True" IsFilteringEnabled="True" SelectionChanged="OnAdicional"/></StackPanel>
+    <StackPanel Width="320" Margin="0,0,8,8">
+     <TextBlock Text="Complemento adicional"/>
+     <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <telerik:RadComboBox x:Name="complemento" IsEditable="True" IsFilteringEnabled="True" DisplayMemberPath="complementoadicional"/>
+      <telerik:RadButton Grid.Column="1" Click="OnLocalizarProduto" Width="30" Margin="4,0,0,0" ToolTip="Localizar produto" AutomationProperties.Name="Localizar produto">
+       <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;"/>
+      </telerik:RadButton>
+     </Grid>
+    </StackPanel>
+   </WrapPanel>
+   <WrapPanel>
+    <StackPanel Width="340" Margin="0,0,8,8"><TextBlock Text="Ocorrência"/><telerik:RadWatermarkTextBox x:Name="ocorrencia" MaxLength="10000"/></StackPanel>
+    <StackPanel Width="180" Margin="0,0,8,8"><TextBlock Text="Número foto"/><telerik:RadWatermarkTextBox x:Name="foto"/></StackPanel>
+    <StackPanel Width="380" Margin="0,0,8,8"><TextBlock Text="Observações"/><telerik:RadWatermarkTextBox x:Name="obs" MaxLength="10000"/></StackPanel>
+   </WrapPanel>
+   <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+    <telerik:RadButton Content="Novo" Click="OnNovo" Margin="0,0,8,0" Padding="14,5"/>
+    <telerik:RadButton x:Name="salvar" Content="Gravar" Click="OnSalvar" Margin="0,0,8,0" Padding="14,5"/>
+    <telerik:RadButton Content="Editar selecionado" Click="OnEditar" Margin="0,0,8,0" Padding="14,5"/>
+    <telerik:RadButton Content="Atualizar" Click="OnAtualizar" Padding="14,5"/>
+    <telerik:RadButton Content="Abrir fotos" Click="OnFotos" Margin="8,0,0,0" Padding="14,5" ToolTip="Abrir a pasta de fotos da sigla do formulario ou do registro selecionado"/>
+    <TextBlock x:Name="status" Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+   </StackPanel>
+  </StackPanel>
+  <telerik:RadGridView x:Name="grid" Grid.Row="1" AutoGenerateColumns="False" BeginningEdit="OnGridBeginningEdit" RowValidating="OnGridRowValidating" RowEditEnded="OnGridRowEditEnded" ShowGroupPanel="False" CanUserInsertRows="False" CanUserDeleteRows="False" SelectionMode="Single">
+   <telerik:RadGridView.Columns>
+    <telerik:GridViewDataColumn Header="Item" DataMemberBinding="{Binding item}" Width="70" IsReadOnly="True"/>
+    <telerik:GridViewDataColumn Header="Sigla" DataMemberBinding="{Binding sigla}" Width="110" IsReadOnly="True"/>
+    <telerik:GridViewDataColumn Header="Data" DataMemberBinding="{Binding data_dano}" Width="100" DataFormatString="{}{0:dd/MM/yyyy}" IsReadOnly="True"/>
+    <telerik:GridViewDataColumn Header="Quantidade" DataMemberBinding="{Binding quantidade}" Width="100"/>
+    <telerik:GridViewDataColumn Header="Planilha" DataMemberBinding="{Binding planilha}" Width="140" IsReadOnly="True"/>
+    <telerik:GridViewDataColumn Header="Descrição" DataMemberBinding="{Binding descricao}" Width="200" IsReadOnly="True"/>
+    <telerik:GridViewDataColumn Header="Descrição adicional" DataMemberBinding="{Binding descricao_adicional}" Width="200" IsReadOnly="True"/>
+    <telerik:GridViewDataColumn Header="Complemento adicional" DataMemberBinding="{Binding complementoadicional}" Width="220" IsReadOnly="True"/>
+    <telerik:GridViewDataColumn Header="Unidade" DataMemberBinding="{Binding unidade}" Width="80" IsReadOnly="True"/>
+    <telerik:GridViewDataColumn Header="Ocorrência" DataMemberBinding="{Binding ocorrencia}" Width="200"/>
+    <telerik:GridViewDataColumn Header="Custo" DataMemberBinding="{Binding custo}" Width="100" DataFormatString="{}{0:N2}" IsReadOnly="True"/>
+    <telerik:GridViewDataColumn Header="Perda (%)" DataMemberBinding="{Binding perda_percentual}" Width="100" DataFormatString="{}{0:N2}"/>
+    <telerik:GridViewDataColumn Header="Prejuízo" DataMemberBinding="{Binding custo_prejuizo}" Width="110" DataFormatString="{}{0:N2}"/>
+    <telerik:GridViewDataColumn Header="Número foto" DataMemberBinding="{Binding numero_foto}" Width="130"/>
+    <telerik:GridViewDataColumn Header="Observações" DataMemberBinding="{Binding obs}" Width="220"/>
+   </telerik:RadGridView.Columns>
+  </telerik:RadGridView>
+ </Grid>
+</UserControl>
